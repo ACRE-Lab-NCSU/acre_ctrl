@@ -17,6 +17,7 @@
 #include <cmath>
 #include <memory>
 #include <thread>
+#include <algorithm>
 #include <rclcpp/executors/multi_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include "geometry_msgs/msg/twist_stamped.hpp"
@@ -45,6 +46,12 @@ public:
     {
         // Declare parameters
         this->declare_parameter("gait",  "classic");
+        this->declare_parameter("clamp_velocities", true);
+        this->get_parameter("clamp_velocities", clamp_velocities_);
+        this->declare_parameter("max_linear_velocity", 0.8);
+        this->get_parameter("max_linear_velocity", max_linear_velocity_);
+        this->declare_parameter("max_angular_velocity", 0.3);
+        this->get_parameter("max_angular_velocity", max_angular_velocity_);
 
         std::string gait_str = this->get_parameter("gait").as_string();
         if (gait_to_enum_.find(gait_str) == gait_to_enum_.end()) {
@@ -152,12 +159,20 @@ private:
     {
         if (!ctrl_ready_) return;  // ignore commands until startup is complete
 
+        
         float vx   = static_cast<float>(msg->twist.linear.x);
         float vy   = static_cast<float>(msg->twist.linear.y);
         float vyaw = static_cast<float>(msg->twist.angular.z);
-
         unitree_api::msg::Request req;
-        sport_client_.Move(req, vx, vy, vyaw);
+
+        if (clamp_velocities_) {
+            float vx_clamped = std::clamp(vx, -max_linear_velocity_, max_linear_velocity_);
+            float vy_clamped = std::clamp(vy, -max_linear_velocity_, max_linear_velocity_);
+            float vyaw_clamped = std::clamp(vyaw, -max_angular_velocity_, max_angular_velocity_);
+            sport_client_.Move(req, vx_clamped, vy_clamped, vyaw_clamped);
+        } else {
+            sport_client_.Move(req, vx, vy, vyaw);
+        }
     }
 
     /**
@@ -218,6 +233,11 @@ private:
                     "Initial position: x=%.3f y=%.3f yaw=%.3f",
                     init_pos_x_, init_pos_y_, init_yaw_);
     }
+
+    // params
+    bool clamp_velocities_ = true;
+    double max_linear_velocity_ = 0.8;
+    double max_angular_velocity_ = 0.3;
 
     // State
     unitree_go::msg::SportModeState state_;

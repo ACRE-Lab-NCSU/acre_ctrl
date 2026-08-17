@@ -33,8 +33,6 @@ class Pursuit(ControlAlgorithm):
         self.goal_tolerance = 0.05
         self.k_linear = 0.8
         self.k_angular = 2.0
-        self.max_linear = 0.4 # m/s
-        self.max_angular = 0.4 # rad/s
     
     def compute(self, input: ComponentRegistry) -> Twist:
         """
@@ -82,10 +80,7 @@ class Pursuit(ControlAlgorithm):
                                     np.cos(target_heading - theta))
         
         # Apply Control
-        linear_vel = self.k_linear * pos_error
-        angular_vel = self.k_angular * norm_diff
-
-        cmd.linear.x = float(np.clip(linear_vel, -self.max_linear, self.max_linear))
-        cmd.angular.z = float(np.clip(angular_vel, -self.max_angular, self.max_angular))
+        cmd.linear.x = self.k_linear * pos_error
+        cmd.angular.z = self.k_angular * norm_diff
 
         return cmd

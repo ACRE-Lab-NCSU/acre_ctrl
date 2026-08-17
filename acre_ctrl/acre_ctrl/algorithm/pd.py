@@ -34,8 +34,6 @@ class PD(ControlAlgorithm):
         self.goal_theta_tolerance = 0.05
         self.k_p = 0.8
         self.k_d = 0.3
-        self.max_linear = 0.8
-        self.max_angular = 0.8
         self.prev_error_x = 0.0
         self.prev_error_theta = 0.0
         self._initialized = False
@@ -98,9 +96,6 @@ class PD(ControlAlgorithm):
         self.prev_error_theta = d_theta
 
         # Apply PD Control Law
-        lin_x = self.k_p * error_x + self.k_d * dv_x
-        ang_z = self.k_p * d_theta + self.k_d * dv_theta
-
-        cmd.linear.x = float(np.clip(lin_x, -self.max_linear, self.max_linear))
-        cmd.angular.z = float(np.clip(ang_z, -self.max_angular, self.max_angular)) # Clamp angular velocity
+        cmd.linear.x = self.k_p * error_x + self.k_d * dv_x
+        cmd.angular.z = self.k_p * d_theta + self.k_d * dv_theta
         return cmd
