@@ -34,9 +34,8 @@ class MPC(ControlAlgorithm):
         """
         self.goal_tolerance = 0.15                   # increased linear tolerance
         self.goal_theta_tolerance = 0.05
-        self.max_linear = 0.8
-        self.max_angular = 0.8
-        self.N = 25                                  # larger time horizon         
+        self.N = 25                                  # larger time horizon    
+        self.v_floor = 0.05     
         self._initialized = False
         self.solver = osqp.OSQP()
 
@@ -128,6 +127,8 @@ class MPC(ControlAlgorithm):
             odom.twist.twist.linear.y**2
         )
 
+        v = max(v, self.v_floor)
+
         # Derive A, B matrices
         Ad = sparse.csc_matrix([
             [1.0, 0.0, -v*sin_t*dt],
@@ -145,11 +146,11 @@ class MPC(ControlAlgorithm):
         [nx, nu] = Bd.shape
 
         # Terminal state penalty
-        Q = sparse.diags([10.0, 10.0, 2.0])
-        QN = sparse.diags([50.0, 50.0, 10.0])
+        Q = sparse.diags([10.0, 10.0, 10.0])
+        QN = sparse.diags([50.0, 50.0, 50.0])
 
         # Control penalty
-        R = sparse.diags([1.0, 0.5])
+        R = sparse.diags([1.0, 0.1])
 
         # Horizon
         N = self.N
@@ -192,8 +193,8 @@ class MPC(ControlAlgorithm):
         ctrl_start = (N+1) * nx
         ctrl = res.x[ctrl_start: ctrl_start + nu]
 
-        cmd.linear.x = float(np.clip(ctrl[0], -self.max_linear, self.max_linear))
-        cmd.angular.z = float(np.clip(ctrl[1], -self.max_angular, self.max_angular))
+        cmd.linear.x = float(ctrl[0])
+        cmd.angular.z = float(ctrl[1])
 
         return cmd
 
